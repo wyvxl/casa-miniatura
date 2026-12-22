@@ -72,7 +72,7 @@ const NIVELES = {
     nombre: 'El baño', musica: 'bano', hundir: 8,
     cosas: [
       ['p:jabon_soap', 150], ['p:clover', 215], ['p:clorox', 265], ['charco', 400], ['p:balde', 520], ['p:suavitel', 590],
-      ['p:protex', 760], ['charco', 860], ['p:rexona', 980], ['p:ariel', 1060], ['p:zest', 1250], ['p:zest', 1255],
+      ['p:protex', 760], ['charco', 860], ['p:rexona', 980], ['p:ariel', 1060], ['p:zest', 1250], ['p:zest', 1250],
       ['p:meneito', 1320], ['p:panuelos', 1650], ['p:fabuloso', 1710], ['p:jabon_soap', 1950],
     ],
     enemigos: [['rana', 350, 120], ['rana', 1150, 90], ['rana', 1800, 100]],

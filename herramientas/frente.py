@@ -256,7 +256,7 @@ def corredor():
     mid = Layer(W, H)
     poner(mid, 'maceta_colgante', 90, y=-20)
     poner(mid, 'maceta_colgante', 560, y=-34)
-    poner(mid, 'mecedora', 250, base=SUELO + 6, achicar=2)
+    poner(mid, 'mecedora', 250, base=SUELO + 6)
     mid.fog('#ece8e0', 0.3)
     capas.append(('medio', 0.4, mid))
 
@@ -345,10 +345,10 @@ def casa_keylin():
             bevel(muro, x, y, x + 38, y + 10, '#9ea2a2', 1.12, 0.8)
     muro.rect(0, 116, W - 1, 120, '#b8bcba')             # corona del muro
     r = R(33)
-    for i in range(14):                                   # monte que asoma sobre el muro
-        x = r.randint(0, W)
-        blade(muro, x, 118, r.randint(16, 40), r.randint(-10, 10), 6, r.choice(['#3f7a3a', '#4c8a41', '#5a9a48']))
-    muro.fog('#e8eee6', 0.2)
+    for cx in (70, 262, 420, 640):                        # matas que asoman detrás del muro, en grupitos (sueltas parecían volar)
+        for k in range(-3, 4):
+            blade(muro, cx + k * 5, 119, 34 - abs(k) * 6 + r.randint(-3, 3), k * 4, 6, ('#3f7a3a', '#4c8a41', '#5a9a48')[k % 3])
+    muro.rect(0, 118, W - 1, 119, '#c3c8c4')              # el borde del muro pasa por delante
     capas.append(('medio', 0.45, muro))
 
     near = Layer(W, H)

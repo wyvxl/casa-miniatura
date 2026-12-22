@@ -145,8 +145,8 @@ def sala():
     capas.append(('pared', 0.08, wall))
 
     mid = Layer(W, H)
-    poner(mid, 'sofa', 40, base=SUELO + 6, achicar=2)
-    poner(mid, 'mecedora', 560, base=SUELO + 6, achicar=2)
+    poner(mid, 'sofa', 40, base=SUELO + 6)
+    poner(mid, 'mecedora', 560, base=SUELO + 6)
     mid.fog('#e3ece2', 0.38)
     capas.append(('medio', 0.4, mid))
 

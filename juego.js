@@ -31,7 +31,7 @@ const ENEMIGO = {
   oruga:       { f: ['oruga1'], muerto: 'oruga2', modo: 'camina', vel: 14, estira: true },
   larva:       { f: ['larva1'], muerto: 'larva_puf', modo: 'camina', vel: 9, estira: true },
   rana:        { f: ['rana1'], muerto: 'rana2', modo: 'salta', vel: 60, brinco: 250, espera: 1.1 },
-  saltamontes: { f: ['salta1', 'salta2'], muerto: 'salta2', modo: 'salta', vel: 80, brinco: 300, espera: 0.8 },
+  saltamontes: { f: ['salta1', 'salta2'], muerto: 'salta3', corre: -4, modo: 'salta', vel: 80, brinco: 300, espera: 0.8 },
   polilla:     { f: ['polilla1'], muerto: 'polilla2', modo: 'vuela', vel: 34 },
   hormiga:     { f: ['hormiga1', 'hormiga2'], muerto: 'hormiga_aplastada', modo: 'camina', vel: 40 },
 };
@@ -595,13 +595,15 @@ function dibujar() {
     else if (E.modo === 'camina' && E.f.length > 1) fn = E.f[Math.floor(e.t * 10) % E.f.length];   // patitas
     const o = pieza('p:' + fn);
     let sy = 0, bob = 0;
+    const cx = e.x + (fn === E.f[1] && E.corre ? E.corre * e.dir : 0);   // el cuadro del salto es más largo atrás: el cuerpo no se corre
+    if (E.modo === 'salta' && !e.suelo && !E.f[1]) sy = 1.1;          // la rana se estira en el aire
     if (E.estira) sy = 1 + Math.sin(e.t * 6) * 0.08;                 // orugas y larvas se estiran al avanzar
     if (E.patitas) bob = Math.abs(Math.sin(e.t * 14)) * -1;
     if (E.modo === 'vuela') sy = 0.75 + Math.abs(Math.sin(e.t * 16)) * 0.25;   // aleteo
     if (E.modo === 'salta' && e.suelo && e.espera < 0.15) sy = 0.85;  // se agacha antes de brincar
     sombra(e.x, E.modo === 'camina' || e.suelo ? SUELO : e.y, o.w * 0.6);
     FX.reflejo(o.hoja, o.x, o.y, o.w, o.h, e.x, e.y, e.dir);
-    pieza2d(o, e.x - S.cam - o.w / 2, e.y - o.h + bob, e.dir, sy);
+    pieza2d(o, cx - S.cam - o.w / 2, e.y - o.h + bob, e.dir, sy);
   }
   for (const [n, anim, x] of NIVELES[S.cuarto].npc) {
     if (n === S.quien || !vis(x - 30, 60)) continue;

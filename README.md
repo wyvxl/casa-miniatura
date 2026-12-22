@@ -104,7 +104,11 @@ Todo con Python 3 + Pillow + numpy (+ scipy para `recortar_objetos.py`). Desde `
    contra el piso; en el piso, grano según el material (`CUARTOS`: cerámica con brillo arriba, vetas en la madera del cuarto,
    piedrilla y concreto) y la orilla de adelante más oscura. Deja una marca en el PNG y no lo procesa dos veces: correrlo
    **después** de volver a pintar un fondo.
-7. `python datos.py` — junta los `.json` en `datos.js`. **Hay que correrlo después de cualquiera de los anteriores.**
+7. `python retoques.py` — retoques sobre `escenarios/piezas/*.png` sin necesitar `referencias/`: quita la sombra sucia que traían
+   pintada debajo, rellena el Clorox, y redibuja de frente o de lado lo que venía en diagonal o mal recortado (libros, sillas,
+   banca, molinillo, botas, paragüero, sacos, frutera, sofá, mecedora, chancletas). El salto y el aplastado del saltamontes
+   (`salta2`, `salta3`) salen de `salta1`, para que no cambie de color. Si se corre `recortar_hojas.py`, hay que correr este después.
+8. `python datos.py` — junta los `.json` en `datos.js`. **Hay que correrlo después de cualquiera de los anteriores.**
 
 Los sprites que hice primero por código (antes de las hojas de la dueña) están en `herramientas/viejo/`.
 

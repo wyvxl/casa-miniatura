@@ -219,6 +219,9 @@ def cama():
     for x in range(12, 40, 6):
         L.rect(x, 6, x + 2, 26, MAD_L)
     L.rect(9, 2, 38, 6, MADERA)
+    L.rect(10, 34, 38, 63, '#efe9dc'); L.rect(10, 34, 38, 35, '#d8d0c0')   # la sábana entre la almohada y la cobija
+    for y in (44, 54):
+        L.rect(12, y, 36, y, '#ddd5c4')
     L.rect(12, 64, 123, 71, '#2a2420')                     # oscuro debajo
     return terminar(L, doble=True)
 
@@ -230,8 +233,9 @@ def inodoro():
     bandas(L, 2, 0, 24, 40, bl, 1.05, 0.82)                # tanque
     L.rect(0, 0, 26, 4, '#ffffff')
     L.rect(18, 8, 22, 10, '#b9c0c4')                       # palanca
-    L.ell(4, 34, 63, 52, bl)                               # taza
-    L.rect(2, 38, 30, 52, bl)
+    L.rect(2, 38, 52, 50, bl)                              # taza, redonda adelante
+    L.ell(36, 34, 63, 56, bl); L.rect(36, 52, 48, 56, bl)
+    L.rect(20, 50, 50, 53, '#e3e7e6')
     L.rect(4, 34, 58, 36, '#dfe3e2')                       # tapa
     L.poly([(16, 52), (48, 52), (44, 79), (20, 79)], bl)   # pie
     L.poly([(40, 52), (48, 52), (44, 79), (38, 79)], '#d0d5d4')
