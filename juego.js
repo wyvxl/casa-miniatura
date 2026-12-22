@@ -182,11 +182,13 @@ boton('b-salto', apretarSalto, soltarSalto);
 boton('b-hola', saludar);
 
 // Tocar y deslizar sobre la pantalla del juego (además de los botones):
-//   tocar y soltar sin mover el dedo = saltar · deslizar a un lado y dejar el dedo = caminar para ese lado.
-// Cada dedo va por su lado: con uno se desliza y con otro se toca para saltar mientras camina.
+//   mitad derecha = saltar apenas se toca (dejar el dedo = más alto) · mitad izquierda = deslizar y dejar el dedo para caminar.
+// Si un dedo ya va caminando, cualquier otro toque salta de una vez, sea en la mitad que sea. Un toque suelto a la izquierda
+// también salta, pero al soltar: antes no se sabe si el dedo se va a deslizar.
 const DEDOS = new Map();
+const TOQUE = 130;                                   // ms: lo mínimo que cuenta un toque, para que uno rapidito no quede en brinquito
 const MUERTO = 14;                                   // px de pantalla que hay que mover para que cuente como deslizar
-let dedoDir = 0;
+let dedoDir = 0, finToque = 0;
 function dirDedos() {
   dedoDir = 0;
   for (const d of DEDOS.values()) if (d.dir) dedoDir = d.dir;
@@ -196,11 +198,14 @@ zona.addEventListener('pointerdown', e => {
   if (!S.jugando || e.pointerType === 'mouse') return;
   e.preventDefault();
   zona.setPointerCapture && zona.setPointerCapture(e.pointerId);
-  DEDOS.set(e.pointerId, { x0: e.clientX, x: e.clientX, t0: performance.now(), dir: 0, movio: false });
+  const r = zona.getBoundingClientRect();
+  const salta = dedoDir !== 0 || e.clientX > r.left + r.width / 2;
+  DEDOS.set(e.pointerId, { x0: e.clientX, t0: performance.now(), dir: 0, movio: false, salta });
+  if (salta) { clearTimeout(finToque); apretarSalto(); }
 });
 zona.addEventListener('pointermove', e => {
   const d = DEDOS.get(e.pointerId);
-  if (!d) return;
+  if (!d || d.salta) return;                         // el dedo que salta no camina aunque se corra un poco
   const dx = e.clientX - d.x0;
   if (Math.abs(dx) > MUERTO) {
     d.movio = true;
@@ -214,9 +219,14 @@ function soltarDedo(e) {
   if (!d) return;
   DEDOS.delete(e.pointerId);
   dirDedos();
-  if (e.type === 'pointerup' && !d.movio && performance.now() - d.t0 < 450) {
+  if (d.salta) {
+    if ([...DEDOS.values()].some(o => o.salta)) return;   // otro dedo sigue apretando
+    clearTimeout(finToque);
+    finToque = setTimeout(soltarSalto, Math.max(0, TOQUE - (performance.now() - d.t0)));
+  } else if (e.type === 'pointerup' && !d.movio && performance.now() - d.t0 < 450) {
     apretarSalto();                                  // salto entero: se deja "apretado" un momento
-    setTimeout(soltarSalto, 220);
+    clearTimeout(finToque);
+    finToque = setTimeout(soltarSalto, 220);
   }
 }
 zona.addEventListener('pointerup', soltarDedo);
