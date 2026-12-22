@@ -6,7 +6,7 @@
 //   - reflejo de los personajes en los pisos que brillan (sala, baño, cocina);
 //   - viñeta tramada en las esquinas, sacudida de pantalla al golpe o al aplastar, números "+1" al juntar monedas;
 //   - un marco oscuro detrás del marcador, para que se lea sobre cualquier fondo.
-// Todo se dibuja en la resolución del juego (384 × 216) con pixeles enteros: al agrandar queda nítido.
+// Todo se dibuja en la resolución del juego (216 de alto, de 384 a 512 de ancho) con pixeles enteros: al agrandar queda nítido.
 'use strict';
 const FX = (() => {
   const BAYER = [0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5].map(v => (v + 0.5) / 16);
@@ -49,7 +49,7 @@ const FX = (() => {
   // ---------- viñeta: dos escalones tramados en las esquinas, del color de cada cuarto
   const vinCache = {};
   function vineta(col) {
-    const k = col.join();
+    const k = col.join() + VW;
     if (vinCache[k]) return vinCache[k];
     const c = document.createElement('canvas'); c.width = VW; c.height = VH;
     const x = c.getContext('2d'), im = x.createImageData(VW, VH);
@@ -198,7 +198,7 @@ const FX = (() => {
     g.restore();
   }
 
-  function pantalla() { const C = cfg(); if (C.vin) g.drawImage(vineta(C.vin), 0, 0); }
+  function pantalla() { const C = cfg(); if (C.vin) g.drawImage(vineta(C.vin), 0, 0); iris(1 / 60); }
 
   // marco detrás del marcador: rectángulo oscuro con esquinas recortadas y un borde claro de 1 px
   function panel(w) {
@@ -209,7 +209,36 @@ const FX = (() => {
     g.fillRect(x + 1, y, w - 2, 1); g.fillRect(x + 1, y + h - 1, w - 2, 1); g.fillRect(x, y + 1, 1, h - 2); g.fillRect(x + w - 1, y + 1, 1, h - 2);
   }
 
-  function sacudir(t, a) { if (t >= sac) { sac = t; sacA = a; } }
+  // polvito de los pies: al saltar, al caer y al correr, del tono del piso de cada cuarto
+  const POLVO = { patio: '#b98a5e', keylin: '#b98a5e', corredor: '#b9aea0' };
+  function polvo(x, y, n) {
+    const c = POLVO[S.cuarto] || '#d9cfc0';
+    for (let i = 0; i < n; i++) { const l = n > 1 ? (i % 2 ? 1 : -1) : 0; S.parti.push({ x: x + l * 4, y: y - 1, vx: l * (14 + R() * 26) + (R() - 0.5) * 8, vy: -22 - R() * 26, t: 0.18 + R() * 0.16, c }); }
+  }
+  // luz tramada que se suma detrás de estrellas y tesoros (en coordenadas del mundo)
+  function halo(x, y, r, col, a) {
+    g.save(); g.globalCompositeOperation = 'lighter'; g.globalAlpha = a;
+    g.drawImage(luz(r, col), Math.round(x - S.cam - r), Math.round(y - r)); g.restore();
+  }
+  // al entrar a un cuarto la imagen se abre en un círculo desde el personaje
+  let abre = 1;
+  function entrar() { abre = quieto ? 1 : 0; }
+  function iris(dt) {
+    if (abre >= 1) return;
+    abre = Math.min(1, abre + dt / 0.55);
+    const cx = Math.round(S.p.x - S.cam), cy = SUELO - 22, r = abre * abre * (VW + 40);
+    g.fillStyle = '#17131c';
+    for (let y = 0; y < VH; y += 2) {
+      const d = r * r - (y - cy) * (y - cy), m = d > 0 ? Math.round(Math.sqrt(d) / 2) * 2 : -1;
+      if (m < 0) { g.fillRect(0, y, VW, 2); continue; }
+      if (cx - m > 0) g.fillRect(0, y, cx - m, 2);
+      if (cx + m < VW) g.fillRect(cx + m, y, VW - cx - m, 2);
+    }
+  }
+
+  // con "reducir movimiento" en el sistema, la pantalla no se sacude ni se abre en círculo
+  const quieto = !!(window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches);
+  function sacudir(t, a) { if (quieto) return; if (t >= sac) { sac = t; sacA = a; } }
   function desplazo() {
     if (sac <= 0) return [0, 0];
     const a = Math.ceil(sacA * Math.min(1, sac / 0.15));
@@ -220,5 +249,5 @@ const FX = (() => {
     for (let i = 0; i < 8; i++) { const a = i / 8 * Math.PI * 2; S.parti.push({ x, y, vx: Math.cos(a) * 90, vy: Math.sin(a) * 90 + 40, t: 0.35, c }); }
   }
 
-  return { paso, fondo, delante, reflejo, pantalla, panel, sacudir, desplazo, numero, estallido, CFG };
+  return { paso, fondo, delante, reflejo, pantalla, panel, sacudir, desplazo, numero, estallido, polvo, halo, entrar, CFG };
 })();

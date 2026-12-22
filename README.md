@@ -119,6 +119,10 @@ La configuración de cada cuarto está en `CFG`:
 - **Luces tramadas** pegadas a la pared (se mueven con su paralaje): el bombillo del corredor titila de vez en cuando; el
   sol de las ventanas de la sala y el cuarto.
 - **Reflejo** de los personajes, Marshall y los enemigos en los pisos que brillan (sala, baño y, más suave, la cocina).
+- **Avance guardado** por cuarto (`casa2d-avance`): el menú muestra ★ y ◆ (tesoro) y propone el primer cuarto que falta; al cruzar
+  todos sale la pantalla final con los tesoros.
+- El personaje se estira al saltar y se aplasta al caer, levanta **polvito**, y hay una pausa cortísima al golpe o al aplastar.
+- Los cuartos se **abren en círculo**, y estrellas y tesoros tienen un halo tramado. Con "reducir movimiento" no hay sacudida ni círculo.
 - **Viñeta** tramada en las esquinas, del tono de cada cuarto; **sacudida** corta de la pantalla al recibir un golpe, al
   aplastar un enemigo o al juntar el tesoro; **"+1" / "+2"** que suben al juntar monedas o aplastar; aro de chispas en las
   estrellas y el tesoro; sombra de los personajes con dos filas.
@@ -146,11 +150,10 @@ La configuración de cada cuarto está en `CFG`:
   el cuadriculado de "transparente"; `SUELTOS` en `recortar_hojas.py` lo quita y los deja del tamaño del juego. Los que ya
   son pixel art limpio (la trampa) se leen a su cuadrícula real (`NITIDOS`, tamaño de celda en px). `TAMANO` agranda alguna
   pieza de las hojas (las sillitas del cuarto, 1.3).
-- Pantalla de 384 × 216, piso en y = 184, cada cuarto mide 2304 px (`LARGO`).
+- Pantalla de 216 de alto y de 384 a 512 de ancho según la forma de la pantalla (`ajustar`), sin franjas negras; piso en y = 184, cada cuarto mide 2304 px (`LARGO`).
 
 ## Pendiente / ideas
 
 - Probarlo en el teléfono de verdad (tamaño de los botones, que suene al tocar *Jugar* en el iPhone).
 - Más cuartos: la losa (la terraza sobre el garaje, con la hamaca).
-- Guardar el avance (estrellas y tesoros por cuarto) y una pantalla final con los cinco tesoros.
 - Animaciones propias de saltar y caer (hoy usan cuadros de caminar) y de los enemigos (hoy se mecen).

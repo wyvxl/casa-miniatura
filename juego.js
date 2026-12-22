@@ -1,8 +1,11 @@
 // La casa en miniatura: el juego. Usa DATOS (datos.js), NIVELES (niveles.js) y SON (sonido.js).
 'use strict';
 const D = window.DATOS;
-const cv = document.getElementById('c'), g = cv.getContext('2d');
-const VW = 384, VH = 216, SUELO = 184, GRAV = 900;
+// Se dibuja en un lienzo chico (g) y al final se pasa agrandado al de la página (vista): así los pixeles quedan nítidos
+const cv = document.getElementById('c'), vista = cv.getContext('2d', { alpha: false });
+const LIENZO = document.createElement('canvas'), g = LIENZO.getContext('2d', { alpha: false });
+let VW = 384;                       // ancho de lo que se ve: crece hasta 512 en pantallas anchas (ver ajustar)
+const VH = 216, SUELO = 184, GRAV = 900;
 
 // ---------- imágenes
 const IMG = {};
@@ -57,9 +60,16 @@ const S = {
 if (!PJ[S.quien]) S.quien = 'franco';
 function guardado(k) { try { return localStorage.getItem(k); } catch (e) { return null; } }
 function guardar(k, v) { try { localStorage.setItem(k, v); } catch (e) { } }
+// avance por cuarto: { patio: { e: estrellas (la mejor vez), t: 1 si salió con el tesoro } }
+const AVANCE = (() => { try { const a = JSON.parse(guardado('casa2d-avance')); return a && typeof a === 'object' ? a : {}; } catch (e) { return {}; } })();
+function anotarAvance() {
+  const a = AVANCE[S.cuarto] || { e: 0, t: 0 };
+  AVANCE[S.cuarto] = { e: Math.max(a.e, S.junto), t: a.t || (S.tes.ok ? 1 : 0) };
+  guardar('casa2d-avance', JSON.stringify(AVANCE)); pintarAvance();
+}
 
 function nuevoJugador() {
-  return { x: 50, y: SUELO, vx: 0, vy: 0, piso: true, mira: 1, hola: 0, tAnim: 0, inv: 0, golpe: 0, suelto: 0, coyote: 0, buffer: 0, enCharco: false };
+  return { x: 50, y: SUELO, vx: 0, vy: 0, piso: true, mira: 1, hola: 0, tAnim: 0, inv: 0, golpe: 0, suelto: 0, coyote: 0, buffer: 0, enCharco: false, est: 0, polvoT: 0 };
 }
 
 // Pone cada cosa sobre lo que tenga debajo (el piso u otra cosa ya puesta): nada queda en el aire ni a
@@ -116,7 +126,7 @@ function cargarCuarto(id) {
   S.junto = 0; S.vidas = 3; S.fin = 0; S.parti = []; S.extraUsada = false; S.congelado = 0;
   S.p = nuevoJugador();
   S.perro = { x: 22, y: SUELO, vx: 0, vy: 0, mira: 1, tAnim: 0 };
-  S.cam = 0;
+  S.cam = 0; FX.entrar();
   SON.musica(N.musica);
   marcar();
   cartel(N.nombre, 'Junta las 8 estrellas y encuentra el tesoro', 1800);
@@ -257,7 +267,7 @@ function lastimar(desde) {
   if (p.inv > 0 || S.fin) return;
   S.vidas--; p.inv = 1.6; p.golpe = 0.45;
   p.vx = (p.x < desde ? -1 : 1) * 160; p.vy = -200; p.piso = false;
-  SON.efecto('golpe'); FX.sacudir(0.25, 2);
+  SON.efecto('golpe'); FX.sacudir(0.25, 2); S.congelado = 0.06; p.est = -0.2;
   if (S.vidas <= 0 && S.quien === 'franco' && !S.extraUsada) { modoFuria(); return; }
   if (S.vidas <= 0) {
     S.fin = 1; SON.efecto('ay');
@@ -281,10 +291,32 @@ function siguiente() {
 }
 function llegarPuerta() {
   if (S.fin) return;
-  S.fin = 1; SON.efecto('puerta');
+  S.fin = 1; SON.efecto('puerta'); anotarAvance();
+  if (ORDEN.every(k => AVANCE[k])) { final(); return; }     // ya cruzó toda la casa
   const tes = S.tes.ok ? '¡con el tesoro!' : 'sin el tesoro';
   cartel('¡Lo lograste!', `★ ${S.junto}/8 · ₡${S.colones} · ${tes}`, 0,
     { txt: 'Ir a ' + NIVELES[ORDEN[(ORDEN.indexOf(S.cuarto) + 1) % ORDEN.length]].nombre.toLowerCase(), fn: siguiente });
+}
+
+// Pantalla final: sale al cruzar el último cuarto que faltaba (y después, cada vez que se termina uno)
+function final() {
+  const est = ORDEN.reduce((n, k) => n + AVANCE[k].e, 0), tes = ORDEN.filter(k => AVANCE[k].t).length, n = ORDEN.length;
+  const todo = est === n * 8 && tes === n;
+  document.getElementById('f-t').textContent = todo ? '¡La casa entera, completa!' : '¡Cruzaste toda la casa!';
+  document.getElementById('f-s').textContent = `★ ${est} de ${n * 8} estrellas · ${tes} de ${n} tesoros`;
+  document.getElementById('f-n').textContent = todo ? 'No quedó nada escondido.' : 'En el menú se ve lo que falta en cada cuarto.';
+  const caja = document.getElementById('f-tesoros'); caja.textContent = '';
+  ORDEN.forEach(k => {
+    const o = pieza(NIVELES[k].tesoro[0], k), c = document.createElement('canvas'), x = c.getContext('2d');
+    c.width = c.height = 28; c.title = NIVELES[k].nombre; c.className = AVANCE[k].t ? '' : 'falta';
+    const e = Math.min(1, 26 / Math.max(o.w, o.h)), w = Math.round(o.w * e), h = Math.round(o.h * e);
+    x.imageSmoothingEnabled = false;
+    x.drawImage(o.hoja, o.x, o.y, o.w, o.h, (28 - w) >> 1, (28 - h) >> 1, w, h);
+    caja.appendChild(c);
+  });
+  document.getElementById('final').hidden = false;
+  document.getElementById('f-seguir').focus({ preventScroll: true });
+  setTimeout(() => SON.ladrar(3), 500);
 }
 
 // ---------- física
@@ -303,10 +335,11 @@ function paso(dt) {
   p.coyote = p.piso ? 0.09 : Math.max(0, p.coyote - dt);
   p.buffer = Math.max(0, p.buffer - dt);
   if (p.buffer > 0 && p.coyote > 0 && !S.fin) {
-    p.vy = -pj.salto; p.piso = false; p.coyote = 0; p.buffer = 0; p.suelto = 0; SON.efecto('salto');
+    p.vy = -pj.salto; p.piso = false; p.coyote = 0; p.buffer = 0; p.suelto = 0; p.est = 0.16; SON.efecto('salto');
+    FX.polvo(p.x, p.y, 4);
   }
   if (!saltoApretado && p.vy < -140 && !p.rebote) p.vy = -140;   // soltar temprano = salto corto
-  const yAntes = p.y, estabaEnPiso = p.piso;
+  const yAntes = p.y, estabaEnPiso = p.piso, caida = p.vy;
   p.vy = Math.min(p.vy + GRAV * dt, 520);
   p.x += p.vx * dt; p.y += p.vy * dt;
   p.x = Math.max(8, Math.min(LARGO - 8, p.x));
@@ -325,7 +358,7 @@ function paso(dt) {
       const subeGrada = estabaEnPiso && p.vy >= 0 && p.y >= sup && p.y - sup <= 6;   // escaloncito al caminar
       if (cae || subeGrada) {
         p.y = sup; p.vy = 0; p.piso = true;
-        if (q.tipo === 'rebote') { p.vy = -REBOTE; p.piso = false; p.rebote = true; q.squash = 0.25; SON.efecto('rebote'); }
+        if (q.tipo === 'rebote') { p.vy = -REBOTE; p.piso = false; p.rebote = true; q.squash = 0.25; p.est = 0.22; SON.efecto('rebote'); }
       }
     } else if (q.tipo === 'peligro') {
       const [a0, a1] = zonaDano(q);
@@ -338,7 +371,12 @@ function paso(dt) {
     }
   }
   if (p.vy >= 0) p.rebote = false;
-  if (p.piso && !estabaEnPiso && yAntes < p.y - 0 && p.vy === 0 && S.t > 0.3) SON.efecto('caer');
+  if (p.piso && !estabaEnPiso && yAntes < p.y - 0 && p.vy === 0 && S.t > 0.3) {
+    SON.efecto('caer'); p.est = -Math.min(0.24, caida / 1700);
+    if (caida > 180) FX.polvo(p.x, p.y, caida > 330 ? 8 : 4);
+  }
+  p.est *= Math.max(0, 1 - dt * 11);                        // se estira al saltar, se aplasta al caer y vuelve a su forma
+  if (p.piso && !p.enCharco && Math.abs(p.vx) > pj.vel * 0.7 && (p.polvoT -= dt) < 0) { p.polvoT = 0.24; FX.polvo(p.x - p.mira * 5, p.y, 1); }
   p.hola = Math.max(0, p.hola - dt); p.inv = Math.max(0, p.inv - dt); p.golpe = Math.max(0, p.golpe - dt);
   p.tAnim += dt * (p.piso && Math.abs(p.vx) > 8 ? Math.abs(p.vx) / pj.vel : 1);
 
@@ -371,7 +409,7 @@ function paso(dt) {
     if (toca(p.x - 5, p.y - alto, 10, alto, ex, ey, w - 8, h - 3)) {
       if (p.vy > 40 && yAntes <= ey + 8) {
         e.vivo = false; p.vy = -260; p.rebote = true; SON.efecto('pisar'); particulas(e.x, e.y - 6, '#e8e0c8', 10, 70);
-        FX.sacudir(0.12, 1); FX.numero(e.x, e.y - 22, '+2');
+        FX.sacudir(0.12, 1); S.congelado = 0.05; p.est = 0.18; FX.numero(e.x, e.y - 22, '+2');
         if (E.modo !== 'camina') e.cae = true;   // lo que salta o vuela cae al piso aplastado
         S.colones += 2;
       } else lastimar(e.x);
@@ -425,7 +463,7 @@ function capa(file, factor) {
   for (; x < VW; x += w) g.drawImage(im, Math.round(x), 0);
 }
 const TINTE = document.createElement('canvas'), tg = TINTE.getContext('2d');
-function sprite(nombre, anim, t, x, y, mira, rojo) {
+function sprite(nombre, anim, t, x, y, mira, rojo, est) {     // est: > 0 estirado, < 0 aplastado (los pies no se mueven)
   const m = D.sprites[nombre], im = IMG['sprites/' + nombre + '.png'];
   if (!m || !im.complete) return;
   const a = m.anims[anim] || m.anims.quieto;
@@ -445,7 +483,8 @@ function sprite(nombre, anim, t, x, y, mira, rojo) {
   g.save();
   g.translate(Math.round(x - S.cam), Math.round(y));
   if (mira < 0) g.scale(-1, 1);
-  g.drawImage(fuente, sx, 0, m.w, m.h, -Math.floor(m.w / 2), -m.h + 1, m.w, m.h);
+  const w = m.w - Math.round(m.w * (est || 0) * 0.6), h = m.h + Math.round(m.h * (est || 0) * 0.6);
+  g.drawImage(fuente, sx, 0, m.w, m.h, -Math.floor(w / 2), -h + 1, w, h);
   g.restore();
 }
 function pieza2d(o, x, y, mira, sy) {
@@ -525,6 +564,7 @@ function dibujar() {
   for (const e of S.est) {
     if (e.ok || !vis(e.x - 8, 16)) continue;
     const f = Math.floor(S.t * 8 + e.x) % st.n, bob = Math.round(Math.sin(S.t * 3 + e.x) * 2);
+    FX.halo(e.x, e.y + bob, 15, [70, 54, 14], 0.8);
     g.drawImage(OBJ, st.x + f * st.w, st.y, st.w, st.h, Math.round(e.x - S.cam - 8), Math.round(e.y - 8 + bob), 16, 16);
   }
   for (const m of S.mon) {
@@ -536,8 +576,7 @@ function dibujar() {
   const T = S.tes;
   if (!T.ok && vis(T.x - 12, 24)) {
     const o = T.o, bob = Math.sin(S.t * 2.4) * 2;
-    g.fillStyle = `rgba(255,240,150,${0.25 + 0.15 * Math.sin(S.t * 5)})`;
-    g.beginPath(); g.arc(T.x - S.cam, T.y + bob, 12, 0, 7); g.fill();
+    FX.halo(T.x, T.y + bob, 22, [96, 78, 30], 0.75 + 0.25 * Math.sin(S.t * 5));
     g.drawImage(o.hoja, o.x, o.y, o.w, o.h, Math.round(T.x - S.cam - o.w / 2), Math.round(T.y - o.h / 2 + bob), o.w, o.h);
   }
   for (const e of S.enem) {
@@ -577,7 +616,7 @@ function dibujar() {
     const anim = !p.piso ? (p.vy < 0 ? 'saltar' : 'caer') : Math.abs(p.vx) > 8 ? 'correr' : p.hola > 0 ? 'hola' : 'quieto';
     const respira = anim === 'quieto' && Math.floor(S.t * 1.4) % 2 ? 1 : 0;
     const rojo = p.furia && S.quien === 'franco' ? 0.2 + 0.4 * Math.abs(Math.sin(S.t * 9)) : 0;
-    sprite(S.quien, anim, p.tAnim, p.x, p.y + respira, p.mira, rojo);
+    sprite(S.quien, anim, p.tAnim, p.x, p.y + respira, p.mira, rojo, p.est);
   }
   for (const a of S.parti) { g.fillStyle = a.c; g.fillRect(Math.round(a.x - S.cam), Math.round(a.y), 2, 2); }
   FX.delante();
@@ -688,12 +727,16 @@ function revisarObstaculos(cuarto) {
 window.revisarObstaculos = revisarObstaculos;
 window.__S = S;   // para las pruebas
 
-// ---------- pantalla: ocupa lo más posible; en compu, en múltiplos enteros para que los pixeles queden parejos
+// ---------- pantalla: la llena entera. El alto siempre es 216; el ancho visible crece de 384 a 512 según la pantalla.
+// El lienzo de la página se hace en un múltiplo entero de esos pixeles y el navegador solo lo achica un poquito.
 function ajustar() {
-  const fino = matchMedia('(pointer: coarse)').matches;
-  let k = Math.min(innerWidth / VW, innerHeight / VH);
-  if (!fino) k = Math.max(1, Math.floor(k * 2) / 2);
-  cv.style.width = Math.floor(VW * k) + 'px'; cv.style.height = Math.floor(VH * k) + 'px';
+  const k = Math.min(innerWidth / 384, innerHeight / VH);
+  VW = Math.max(384, Math.min(512, Math.ceil(innerWidth / k / 2) * 2));
+  const kc = Math.min(innerWidth / VW, innerHeight / VH), dpr = Math.min(3, window.devicePixelRatio || 1);
+  const K = Math.max(1, Math.min(8, Math.ceil(kc * dpr - 0.02)));
+  LIENZO.width = VW; LIENZO.height = VH;
+  cv.width = VW * K; cv.height = VH * K;
+  cv.style.width = Math.round(VW * kc) + 'px'; cv.style.height = Math.round(VH * kc) + 'px';
 }
 addEventListener('resize', ajustar); ajustar();
 
@@ -702,6 +745,8 @@ function menu() {
   S.jugando = false;
   document.getElementById('portada').hidden = false;
   document.body.classList.add('en-menu');
+  document.getElementById('final').hidden = true;
+  marcarCuarto(S.cuarto);
   avisoEl.hidden = true;
 }
 function alternarSonido() {
@@ -749,11 +794,26 @@ Object.keys(PJ).forEach((k, i) => {
 const dondeEl = document.getElementById('p-donde');
 ORDEN.forEach((k, i) => {
   const b = document.createElement('button');
-  b.type = 'button'; b.dataset.cuarto = k; b.textContent = NIVELES[k].nombre.replace(/^(El|La) /, '');
-  b.setAttribute('aria-pressed', String(i === 0));
-  b.onclick = () => dondeEl.querySelectorAll('button').forEach(x => x.setAttribute('aria-pressed', String(x === b)));
+  b.type = 'button'; b.dataset.cuarto = k;
+  const s = document.createElement('small');
+  b.append(NIVELES[k].nombre.replace(/^(El|La) /, ''), s);
+  b.onclick = () => marcarCuarto(k);
   dondeEl.appendChild(b);
 });
+function marcarCuarto(k) { dondeEl.querySelectorAll('button').forEach(x => x.setAttribute('aria-pressed', String(x.dataset.cuarto === k))); }
+// en cada cuarto ya cruzado: estrellas juntadas y ◆ si salió con el tesoro
+function pintarAvance() {
+  dondeEl.querySelectorAll('button').forEach(b => {
+    const a = AVANCE[b.dataset.cuarto], s = b.querySelector('small');
+    s.textContent = a ? `★${a.e}/8${a.t ? ' ◆' : ''}` : '';
+    b.title = a ? `${a.e} de 8 estrellas, ${a.t ? 'con' : 'sin'} el tesoro` : '';
+    b.classList.toggle('completo', !!a && a.e === 8 && !!a.t);
+  });
+}
+pintarAvance();
+marcarCuarto(ORDEN.find(k => !AVANCE[k]) || ORDEN[0]);      // propone el primer cuarto que falta
+document.getElementById('f-seguir').onclick = () => { document.getElementById('final').hidden = true; siguiente(); };
+document.getElementById('f-menu').onclick = menu;
 document.getElementById('p-jugar').onclick = jugar;
 document.getElementById('b-menu').onclick = menu;
 document.getElementById('b-quien').onclick = e => { siguientePJ(); e.currentTarget.blur(); };
@@ -801,9 +861,11 @@ function bucle(ahora) {
   const dt = Math.min(0.04, (ahora - antes) / 1000); antes = ahora;
   S.t += dt;
   if (S.jugando) paso(dt);
-  else { S.cam = (Math.sin(S.t * 0.12) * 0.5 + 0.5) * (LARGO - VW); const dir = Math.cos(S.t * 0.12) >= 0 ? 1 : -1; S.p.mira = S.perro.mira = dir; S.p.x = S.cam + 192 - dir * 40; S.perro.x = S.p.x - dir * 26; S.p.vx = 60; S.p.tAnim += dt; S.perro.vx = 60; S.perro.tAnim += dt; }
+  else { S.cam = (Math.sin(S.t * 0.12) * 0.5 + 0.5) * (LARGO - VW); const dir = Math.cos(S.t * 0.12) >= 0 ? 1 : -1; S.p.mira = S.perro.mira = dir; S.p.x = S.cam + VW / 2 - dir * 40; S.perro.x = S.p.x - dir * 26; S.p.vx = 60; S.p.tAnim += dt; S.perro.vx = 60; S.perro.tAnim += dt; }
   g.imageSmoothingEnabled = false;
   dibujar();
+  vista.imageSmoothingEnabled = false;
+  vista.drawImage(LIENZO, 0, 0, cv.width, cv.height);
   requestAnimationFrame(bucle);
 }
 requestAnimationFrame(bucle);
