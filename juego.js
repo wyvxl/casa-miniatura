@@ -14,15 +14,17 @@ for (const n in D.sprites) img('sprites/' + n + '.png');
 const OBJ = img('escenarios/objetos.png'), COSAS = img('escenarios/cosas.png'), PIEZAS = img('escenarios/piezas.png');
 for (const k in D.escenarios) D.escenarios[k].capas.forEach(c => img('escenarios/' + c.file));
 
-// ---------- personajes: velocidad y salto (px/s). Maritza salta menos; el revisor de estrellas usa el salto más bajo.
+// ---------- personajes: velocidad y salto (px/s). 355 sube 70 px: alcanza desde el piso lo que mide hasta 64 (la Lizano,
+// el café, la banca, las botas) con margen. El revisor de estrellas usa el salto más bajo.
 const PJ = {
-  franco:  { nombre: 'Franco',  vel: 110, salto: 330 },
-  alayna:  { nombre: 'Alayna',  vel: 110, salto: 330 },
-  amanda:  { nombre: 'Amanda',  vel: 118, salto: 330 },
-  keylin:  { nombre: 'Keylin',  vel: 118, salto: 330 },
-  maritza: { nombre: 'Maritza', vel: 92,  salto: 330 },
+  franco:  { nombre: 'Franco',  vel: 110, salto: 355 },
+  alayna:  { nombre: 'Alayna',  vel: 110, salto: 355 },
+  amanda:  { nombre: 'Amanda',  vel: 118, salto: 355 },
+  keylin:  { nombre: 'Keylin',  vel: 118, salto: 355 },
+  maritza: { nombre: 'Maritza', vel: 92,  salto: 355 },
 };
 const REBOTE = 480;
+const AGARRE = 6;                   // si al caer los pies quedan hasta estos px por debajo de la orilla, igual se sube
 // Enemigos (de referencias/escenarios/enemigos.jpg): cuadros, el cuadro cuando se aplastan y cómo se mueven
 //   camina: va y viene por el piso · salta: da brincos hacia adelante · vuela: va y viene en el aire, subiendo y bajando
 const ENEMIGO = {
@@ -351,7 +353,7 @@ function paso(dt) {
   if (!saltoApretado && p.vy < -140 && !p.rebote) p.vy = -140;   // soltar temprano = salto corto
   const yAntes = p.y, estabaEnPiso = p.piso, caida = p.vy;
   p.vy = Math.min(p.vy + GRAV * dt, 520);
-  p.x += p.vx * dt; p.y += p.vy * dt;
+  p.x += p.vx * dt; p.y += (caida + p.vy) / 2 * dt;       // con el promedio, el salto sube lo mismo a 30 que a 120 cuadros por segundo
   p.x = Math.max(8, Math.min(LARGO - 8, p.x));
   p.piso = false;
   if (p.y >= SUELO) { p.y = SUELO; p.vy = 0; p.piso = true; }
@@ -360,13 +362,19 @@ function paso(dt) {
     if (q.tipo === 'adorno') continue;
     const dentro = p.x > q.x + 4 && p.x < q.x + q.w - 4;
     if (SOLIDO(q.tipo)) {
-      // se pisa la forma de arriba del objeto; se toma lo más alto bajo los dos pies
+      // se pisa la forma de arriba del objeto: lo más alto bajo los pies que de verdad se alcance (si la tapa queda muy
+      // arriba, agarra el hombro de la botella). Si bajo los pies no hay nada, se prueba un poquito más a los lados
+      const pisa = dx => {
+        const v = superficie(q, p.x + dx);
+        if (v == null || p.vy < 0 || p.y < v) return null;
+        return yAntes <= v + AGARRE || (estabaEnPiso && p.y - v <= 6) ? v : null;   // cae encima, o escaloncito al caminar
+      };
       let sup = null;
-      for (const dx of [-3, 0, 3]) { const v = superficie(q, p.x + dx); if (v != null && (sup == null || v < sup)) sup = v; }
-      if (sup == null) continue;
-      const cae = p.vy >= 0 && yAntes <= sup + 1 && p.y >= sup;
-      const subeGrada = estabaEnPiso && p.vy >= 0 && p.y >= sup && p.y - sup <= 6;   // escaloncito al caminar
-      if (cae || subeGrada) {
+      for (const pies of [[-3, 0, 3], [-6, 6]]) {
+        for (const dx of pies) { const v = pisa(dx); if (v != null && (sup == null || v < sup)) sup = v; }
+        if (sup != null) break;
+      }
+      if (sup != null) {
         p.y = sup; p.vy = 0; p.piso = true;
         if (q.tipo === 'rebote') { p.vy = -REBOTE; p.piso = false; p.rebote = true; q.squash = 0.25; p.est = 0.22; SON.efecto('rebote'); }
       }

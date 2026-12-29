@@ -145,6 +145,9 @@ La configuración de cada cuarto está en `CFG`:
   - `revisarApoyos`: que lo apilado se apoye en buena parte de su base y con el centro encima de lo que lo sostiene.
   - `revisarObstaculos`: que **todo lo que pica se pueda pasar**, saltando desde el piso o desde algo que esté antes.
   Después de cambiar un nivel, abrir la página y ver que la consola no diga *Fuera de alcance*, *Mal apoyado* ni *Obstáculo imposible*.
+- **Margen de los saltos** (2026-12-29): el salto (355) sube 70 px, para llegar desde el piso a lo que mide hasta 64 (la salsa Lizano, el
+  café, la banca) sin que quede justo. Al caer, si los pies quedan hasta 6 px por debajo de la orilla igual se sube (`AGARRE`), y si
+  la tapa queda muy arriba se pisa el hombro de la botella en vez de atravesarla. Algo de más de 64 px necesita un escalón al lado.
 - Pocas cosas por cuarto (unas 16) y solo las típicas de cada lugar; los fondos, igual: no saturar (pedido de la dueña).
 - Cada cosa lleva una sombrita de contacto en su base (sobre el piso o sobre lo que la sostiene), que la pega visualmente.
 - Las capas de fondo no repiten objetos que se pueden pisar (si no, parece que resbalan, porque se mueven a otra velocidad).
